@@ -85,7 +85,7 @@ Page {
             currentCount: 0
             checked: true
             enabled: count > 0 && !isMigrating
-            description: QT_TR_NOOP("Export the podcast subscriptions to an OPML file, suitable for import in AntennaPod or gPodder. Podcast downloads are not managed.")
+            description: QT_TR_NOOP("Export the podcast subscriptions to an OPML file, suitable for import in any app supporting this such as AntennaPod, gPodder, Sailcast... Podcast downloads are not managed.")
         }
         ListElement {
             name: QT_TR_NOOP("Documents (%1)")
@@ -140,6 +140,24 @@ Page {
             checked: true
             enabled: count > 0 && !isMigrating
             description: QT_TR_NOOP("Migrate SMS, MMS and RCS messages with their attachments")
+        }
+        ListElement {
+            name: QT_TR_NOOP("Voice memos (%1)")
+            key: "memos"
+            count: 0
+            currentCount: 0
+            checked: true
+            enabled: count > 0 && !isMigrating
+            description: QT_TR_NOOP("Export your voice memos")
+        }
+        ListElement {
+            name: QT_TR_NOOP("Voicemail (%1)")
+            key: "voicemail"
+            count: 0
+            currentCount: 0
+            checked: true
+            enabled: count > 0 && !isMigrating
+            description: QT_TR_NOOP("Extract voicemail messages if they are stored on the device. Depending on your provider, it may not be the case.")
         }
     }
 
@@ -247,7 +265,7 @@ Page {
         var migrations = []
         for (var i = 0; i < model.count ; i++) {
             var element = model.get(i)
-            if (element.checked) {
+            if (element.checked && element.enabled) {
                 migrations.push(element.key)
             }
         }

@@ -24,9 +24,13 @@ backup.path = $${DEPLOY_PATH}/
 decrypt.files = iphone_backup_decrypt/src/*
 decrypt.path = $${DEPLOY_PATH}/
 
+pytypedstream.files = python-typedstream/src/*
+pytypedstream.path = $${DEPLOY_PATH}/
+
 INSTALLS += \
     backup \
-    decrypt
+    decrypt \
+    pytypedstream
 
 DISTFILES += qml/harbour-appleseed.qml \
     qml/bridge.py \

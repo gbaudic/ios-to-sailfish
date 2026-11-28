@@ -4,3 +4,7 @@
 [submodule "iphone_backup_decrypt"]
 	path = iphone_backup_decrypt
 	url = https://github.com/jsharkey13/iphone_backup_decrypt
+[submodule "python-typedstream"]
+	path = python-typedstream
+	url = ../../dgelessus/python-typedstream
+	branch = main

@@ -54,6 +54,23 @@ voice_memos = list()
 docs = list()
 backup_dir = ""
 
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+
+fh = logging.FileHandler(os.path.join(home, 'appleseed.log'))
+fh.setLevel(logging.DEBUG)
+ch = logging.StreamHandler()
+ch.setLevel(logging.DEBUG)
+
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+
+fh.setFormatter(formatter)
+ch.setFormatter(formatter)
+
+# add handlers to logger
+logger.addHandler(fh)
+logger.addHandler(ch)
+
 
 def open_backup(path, password=None):
     global reader, accessor, backup_dir

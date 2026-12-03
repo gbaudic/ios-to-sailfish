@@ -25,6 +25,7 @@ import json
 import sys
 import sqlite3
 import time
+import subprocess
 from pathlib import Path
 try:
     import pyotherside
@@ -36,6 +37,7 @@ from ios_backup_core.extractors.photos import PhotoExtractor
 from ios_backup_core.extractors.podcasts import podcasts_to_opml
 from ios_backup_core.extractors.calendar_events import events_to_ics
 from ios_backup_core.extractors.voicemail import VoicemailExtractor
+from ios_backup_core.contacts import ContactResolver
 
 
 reader = None
@@ -57,7 +59,7 @@ backup_dir = ""
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-fh = logging.FileHandler(os.path.join(home, 'appleseed.log'))
+fh = logging.FileHandler(os.path.join(home, 'appleseed.log'), encoding='utf-8')
 fh.setLevel(logging.DEBUG)
 ch = logging.StreamHandler()
 ch.setLevel(logging.DEBUG)
@@ -78,15 +80,19 @@ def open_backup(path, password=None):
         backup_dir = path
         accessor = open_local_backup(path, password)
         reader = BackupReader(accessor)
+        logger.info('Successfully opened backup %s with%s password', path, '' if password else 'out')
     except ValueError as e:
         msg = e.args[0]
         if 'Not a valid backup' in msg:
+            logger.error(msg)
             if pyotherside:
                 pyotherside.send('not-a-backup')
         elif 'Backup is encrypted' in msg:
+            logger.error(msg)
             if pyotherside:
                 pyotherside.send('encrypted-backup')
         elif 'Failed to decrypt' in msg:
+            logger.error(msg)
             if pyotherside:
                 pyotherside.send('decryption-error')
         
@@ -99,6 +105,7 @@ def export_notes(dry_run=False):
         notes = reader.notes()
         if pyotherside:
             pyotherside.send('analysis-complete', 'notes', len(notes['notes']))
+        logger.info('Found %d notes', len(notes['notes']))
     else:
         i = 0
         for note in notes['notes']:
@@ -106,11 +113,13 @@ def export_notes(dry_run=False):
             if not note['title'] == 'Untitled':
                 # Use note title as file name if one is given
                 filename = note['title']
+            logger.info('Write note %d (%s) to file', i, filename)
             with open(os.path.join(home, 'Documents', filename), 'w') as f:
                 f.write(note['body'])
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'notes', i)
+        logger.info('All notes written')
 
 
 def export_podcasts(dry_run=False):
@@ -119,10 +128,12 @@ def export_podcasts(dry_run=False):
         podcasts = reader.podcasts()
         if pyotherside:
             pyotherside.send('analysis-complete', 'podcasts', len(podcasts['podcasts']))
+        logger.info('Found %d podcasts', len(podcasts['podcasts']))
     else:
         opml = podcasts_to_opml(podcasts['podcasts'])
-        with open(os.path.join(home, 'Downloads'), 'w') as f:
+        with open(os.path.join(home, 'Downloads', 'podcasts.opml'), 'w') as f:
             f.write(opml)
+        logger.info('Wrote podcasts to podcasts.opml')
         if pyotherside:
             pyotherside.send('migration-progress', 'podcasts', len(podcasts['podcasts']))
 
@@ -133,6 +144,7 @@ def export_calendar(dry_run=False):
         events = reader.calendar_events()
         if pyotherside:
             pyotherside.send('analysis-complete', 'events', len(events['events']))
+        logger.info('Found %d events', len(events['events']))
     else:
         with open(os.path.join(home, "events.ics"), "w", encoding="utf-8", newline="") as f:
             f.write(events_to_ics(events))
@@ -152,7 +164,7 @@ def export_loyalty(dry_run=False):
 
             try:
                 cursor = conn.execute(
-                    'SELECT count(*) FROM ZCDCARDENTITY')
+                    'SELECT count(*) as count FROM ZCDCARDENTITY')
 
                 for row in cursor:
                     records = row['count']
@@ -161,7 +173,7 @@ def export_loyalty(dry_run=False):
         if pyotherside:
             pyotherside.send('analysis-complete', 'loyalty', records)
         else:
-            print(f'Loyalty records found: {records}')
+            logger.info(f'Found {records} loyalty records')
     else:
         if loyalty_db:
             conn = sqlite3.connect(loyalty_db)
@@ -204,6 +216,7 @@ def migrate_call_history(dry_run=False):
         calls = reader.calls()
         if pyotherside:
             pyotherside.send('analysis-complete', 'calls', calls['total'])
+        logger.info('Found %d calls', calls['total'])
     else:
         # read everything
         calls = reader.calls(offset=0, limit=calls['total'])
@@ -213,9 +226,14 @@ def migrate_call_history(dry_run=False):
 def migrate_contacts(dry_run=False):
     global contacts
     if dry_run:
-        contacts = reader.contacts()
+        resolver = ContactResolver()
+        contacts = resolver.list_contacts(accessor)
+        logger.debug(contacts)
         if pyotherside:
             pyotherside.send('analysis-complete', 'contacts', len(contacts['contacts']))
+        logger.info('Found %d contacts', len(contacts['contacts']))
+    else:
+        pass
     pass
 
 
@@ -223,8 +241,10 @@ def migrate_messages(dry_run=False):
     global messages
     if dry_run:
         messages = reader.messages()
+        msg_count = sum([c['message_count'] for c in messages['conversations']])
         if pyotherside:
-            pyotherside.send('analysis-complete', 'messages', sum([c['message_count'] for c in messages['conversations']]))
+            pyotherside.send('analysis-complete', 'messages', msg_count)
+        logger.info('Found %d messages', msg_count)
     else:
         pass
     pass
@@ -237,6 +257,7 @@ def migrate_pictures_and_videos(dry_run=False):
         photos = media_extractor.list_photos(accessor)
         if pyotherside:
             pyotherside.send('analysis-complete', 'media', photos['total'])
+        logger.info('Found %d photos', photos['total'])
     else:
         i = 0
         for media in photos['photos']:
@@ -248,6 +269,7 @@ def migrate_pictures_and_videos(dry_run=False):
                 media['filename']
             )
 
+            logger.info('Copy %s to %s', source_path, destination_path)
             shutil.copy2(source_path, destination_path)
             i += 1
             if pyotherside:
@@ -257,12 +279,12 @@ def migrate_pictures_and_videos(dry_run=False):
 def migrate_user_docs(dry_run=False):
     global docs
     if dry_run:
-        docs = accessor.list_files(path_like='Documents/%')
+        docs = list()
         docs.append(accessor.list_files(path_like='File Provider Storage/%'))
         if pyotherside:
             pyotherside.send('analysis-complete', 'documents', len(docs))
-        else:
-            print(docs)
+        logger.debug(docs)
+        logger.info('Found %d documents', len(docs))
     else:
         i = 0
         for doc in docs:
@@ -271,7 +293,7 @@ def migrate_user_docs(dry_run=False):
                 shutil.copy2(src,
                              os.path.join(home, 'Documents'))
             else:
-                print(f'Error when getting file {doc['path']}')
+                logger.error(f'Error when getting file {doc['path']}')
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'documents', i)
@@ -280,20 +302,20 @@ def migrate_user_docs(dry_run=False):
 def export_voice_memos(dry_run=False):
     global voice_memos
     if dry_run:
-        voice_memos = accessor.list_files(path_like='Recordings/%')
+        voice_memos = accessor.list_files(path_like='Recordings/%.m4a')
         if pyotherside:
             pyotherside.send('analysis-complete', 'memos', len(voice_memos))
-        else:
-            print(voice_memos)
+        logger.info('Found %d memos',voice_memos)
     else:
         i = 0
         for memo in voice_memos:
             src = accessor.get_file(memo['path'], memo['domain'])
             if src:
+                logger.info('Copy %s', src)
                 shutil.copy2(src,
                              os.path.join(home, 'Recordings'))
             else:
-                print(f'Error when getting file {memo['path']}')
+                logger.error(f'Error when getting file {memo['path']}')
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'memos', i)
@@ -303,6 +325,7 @@ def export_voicemail(dry_run=False):
     global voicemail
     if dry_run:
         voicemail = reader.voicemail()
+        logger.info('Found %d voicemails', len(voicemail['voicemails']))
         if pyotherside:
             pyotherside.send('analysis-complete', 'voicemail', len(voicemail['voicemails']))
     else:
@@ -311,6 +334,7 @@ def export_voicemail(dry_run=False):
         for message in voicemail['voicemails']:
             voicemail_path = voicemail_extractor.get_audio_path(accessor, message['id'])
             if voicemail_path:
+                logger.info('Copy %s', voicemail_path)
                 shutil.copy2(os.path.join(backup_dir, voicemail_path),
                              os.path.join(home, 'Documents'))
             i += 1
@@ -339,6 +363,6 @@ def migrate(migrations, dry_run=False):
 
 
 if __name__ == '__main__':
-    global backup_dir
     backup_dir = sys.argv[1]
+    open_backup(backup_dir)
     migrate([], True)

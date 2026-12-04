@@ -95,8 +95,6 @@ def open_backup(path, password=None):
             logger.error(msg)
             if pyotherside:
                 pyotherside.send('decryption-error')
-        
-    pass
 
 
 def export_notes(dry_run=False):
@@ -114,7 +112,7 @@ def export_notes(dry_run=False):
                 # Use note title as file name if one is given
                 filename = note['title']
             logger.info('Write note %d (%s) to file', i, filename)
-            with open(os.path.join(home, 'Documents', filename), 'w') as f:
+            with open(os.path.join(home, 'Documents', f'{filename}.txt'), 'w', encoding='utf-8') as f:
                 f.write(note['body'])
             i += 1
             if pyotherside:
@@ -131,7 +129,7 @@ def export_podcasts(dry_run=False):
         logger.info('Found %d podcasts', len(podcasts['podcasts']))
     else:
         opml = podcasts_to_opml(podcasts['podcasts'])
-        with open(os.path.join(home, 'Downloads', 'podcasts.opml'), 'w') as f:
+        with open(os.path.join(home, 'Downloads', 'podcasts.opml'), 'w', encoding='utf-8') as f:
             f.write(opml)
         logger.info('Wrote podcasts to podcasts.opml')
         if pyotherside:
@@ -146,10 +144,11 @@ def export_calendar(dry_run=False):
             pyotherside.send('analysis-complete', 'events', len(events['events']))
         logger.info('Found %d events', len(events['events']))
     else:
-        with open(os.path.join(home, "events.ics"), "w", encoding="utf-8", newline="") as f:
-            f.write(events_to_ics(events))
+        with open(os.path.join(home, "events.ics"), mode="w", encoding="utf-8", newline="") as f:
+            f.write(events_to_ics(events['events']))
         if pyotherside:
             pyotherside.send('migration-progress', 'events', len(events['events']))
+        logger.info('Wrote %d events', len(events['events']))
 
 
 def export_loyalty(dry_run=False):
@@ -170,10 +169,11 @@ def export_loyalty(dry_run=False):
                     records = row['count']
             finally:
                 conn.close()
+        else:
+            logger.warning('No database found for Fira. This is normal if you do not use this app')
         if pyotherside:
             pyotherside.send('analysis-complete', 'loyalty', records)
-        else:
-            logger.info(f'Found {records} loyalty records')
+        logger.info(f'Found {records} loyalty records')
     else:
         if loyalty_db:
             conn = sqlite3.connect(loyalty_db)
@@ -203,11 +203,14 @@ def export_loyalty(dry_run=False):
             finally:
                 conn.close()
 
-            with open(os.path.join(home, "sailcards.json"), 'w') as outfile:
+            with open(os.path.join(home, 'sailcards.json'), 'w', encoding='utf-8') as outfile:
                 json.dump(handles, outfile, indent=4)
 
-        if pyotherside:
-            pyotherside.send('migration-progress', 'loyalty', records)
+            if pyotherside:
+                pyotherside.send('migration-progress', 'loyalty', records)
+            logger.info(f'Exported {records} loyalty records')
+        else:
+            logger.warning('No loyalty cards to export')
 
 
 def migrate_call_history(dry_run=False):
@@ -220,7 +223,17 @@ def migrate_call_history(dry_run=False):
     else:
         # read everything
         calls = reader.calls(offset=0, limit=calls['total'])
-        pass
+        calls_ch = list()
+        temp_dict = dict()
+
+        # Write JSON
+        with open(os.path.join(home, 'calllogs.json'), mode='w', encoding='utf-8') as f:
+            json.dump(calls_ch, f, indent=4)
+
+        # Import it if running on device
+        if pyotherside:
+            subprocess.run('commhistory-tool import-json ~/calllogs.json', shell=True)
+            subprocess.run('pkill voicecall-ui', shell=True)
 
 
 def migrate_contacts(dry_run=False):
@@ -246,7 +259,20 @@ def migrate_messages(dry_run=False):
             pyotherside.send('analysis-complete', 'messages', msg_count)
         logger.info('Found %d messages', msg_count)
     else:
-        pass
+        json_messages = list()
+
+        for c in messages['conversations']:
+            pass
+
+        # Write JSON
+        with open(os.path.join(home, 'messages.json'), mode='w', encoding='utf-8') as f:
+            json.dump(json_messages, f, indent=4)
+
+        # Import SMS through commhistory-
+        if pyotherside:
+            subprocess.run('commhistory-tool import-json ~/messages.json', shell=True)
+            subprocess.run('pkill jolla-messages', shell=True)
+
     pass
 
 
@@ -257,10 +283,12 @@ def migrate_pictures_and_videos(dry_run=False):
         photos = media_extractor.list_photos(accessor)
         if pyotherside:
             pyotherside.send('analysis-complete', 'media', photos['total'])
-        logger.info('Found %d photos', photos['total'])
+        logger.info('Found %d media files', photos['total'])
     else:
         i = 0
         for media in photos['photos']:
+            if not pyotherside and i > 20:  # Debug condition
+                break
             source_path = accessor.locate_file(media['file_hash'])
 
             destination_path = os.path.join(home,
@@ -274,13 +302,14 @@ def migrate_pictures_and_videos(dry_run=False):
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'media', i)
+        logger.info('Media migration complete')
 
 
 def migrate_user_docs(dry_run=False):
     global docs
     if dry_run:
         docs = list()
-        docs.append(accessor.list_files(path_like='File Provider Storage/%'))
+        docs.extend(accessor.list_files(path_like='File Provider Storage/%'))
         if pyotherside:
             pyotherside.send('analysis-complete', 'documents', len(docs))
         logger.debug(docs)
@@ -290,30 +319,35 @@ def migrate_user_docs(dry_run=False):
         for doc in docs:
             src = accessor.get_file(doc['path'], doc['domain'])
             if src:
+                filename = os.path.basename(doc['path'])
+                logger.info('Copy %s to Documents folder', filename)
                 shutil.copy2(src,
-                             os.path.join(home, 'Documents'))
+                             os.path.join(home, 'Documents', filename))
             else:
                 logger.error(f'Error when getting file {doc['path']}')
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'documents', i)
+        logger.info('Documents extraction complete')
 
 
 def export_voice_memos(dry_run=False):
+    """ Export user recordings as-is """
     global voice_memos
     if dry_run:
         voice_memos = accessor.list_files(path_like='Recordings/%.m4a')
         if pyotherside:
             pyotherside.send('analysis-complete', 'memos', len(voice_memos))
-        logger.info('Found %d memos',voice_memos)
+        logger.info('Found %d memos',len(voice_memos))
     else:
         i = 0
         for memo in voice_memos:
             src = accessor.get_file(memo['path'], memo['domain'])
             if src:
-                logger.info('Copy %s', src)
+                filename = os.path.basename(memo['path'])
+                logger.info('Copy %s as %s', src, filename)
                 shutil.copy2(src,
-                             os.path.join(home, 'Recordings'))
+                             os.path.join(home, 'Recordings', filename))
             else:
                 logger.error(f'Error when getting file {memo['path']}')
             i += 1
@@ -322,6 +356,7 @@ def export_voice_memos(dry_run=False):
 
 
 def export_voicemail(dry_run=False):
+    """ Export on-device voicemails, if any """
     global voicemail
     if dry_run:
         voicemail = reader.voicemail()
@@ -335,34 +370,52 @@ def export_voicemail(dry_run=False):
             voicemail_path = voicemail_extractor.get_audio_path(accessor, message['id'])
             if voicemail_path:
                 logger.info('Copy %s', voicemail_path)
-                shutil.copy2(os.path.join(backup_dir, voicemail_path),
+                shutil.copy2(voicemail_path,
                              os.path.join(home, 'Documents'))
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'voicemail', i)
+        logger.info('Voicemail extraction complete')
 
+# Map functions to keyword used in UI
+functions = {
+    'calls': migrate_call_history,
+    'contacts': migrate_contacts,
+    'podcasts': export_podcasts,  # OK
+    'voicemail': export_voicemail,
+    'documents': migrate_user_docs,
+    'loyalty': export_loyalty,  # OK
+    'messages': migrate_messages,
+    'media': migrate_pictures_and_videos,
+    'memos': export_voice_memos,  # OK
+    'notes': export_notes,
+    'events': export_calendar  # OK
+}
 
 def migrate(migrations, dry_run=False):
     """ Parent function to call specific migrations """
     if dry_run:
-        migrate_call_history(dry_run)
-        migrate_contacts(dry_run)
-        migrate_messages(dry_run)
-        export_notes(dry_run)
-        migrate_pictures_and_videos(dry_run)
-        migrate_user_docs(dry_run)
-        export_calendar(dry_run)
-        export_loyalty(dry_run)
-        export_podcasts(dry_run)
-        export_voice_memos(dry_run)
-        export_voicemail(dry_run)
+        for key, fun in functions.items():
+            logger.info('Calling analysis function for %s', key)
+            try:
+                fun(dry_run)
+            except Exception as e:
+                logger.exception('Analysis function %s failed', key)
     else:
         # Only migrate what is in the migrations list
-        pass
-    pass
+        # The actual order should mirror the UI
+        for migration in migrations:
+            try:
+                functions[migration]()
+            except Exception as e:
+                logger.exception('Migration function %s failed', migration)
+        logger.info('Migration complete')
+        if pyotherside:
+            pyotherside.send('migration-complete')
 
 
 if __name__ == '__main__':
     backup_dir = sys.argv[1]
     open_backup(backup_dir)
     migrate([], True)
+    migrate(['documents']) # 'documents', 'media'])

@@ -18,6 +18,7 @@
 #
 
 import os
+import copy
 import shutil
 import re
 import logging
@@ -26,6 +27,7 @@ import sys
 import sqlite3
 import time
 import subprocess
+import datetime as dt
 from pathlib import Path
 try:
     import pyotherside
@@ -37,6 +39,7 @@ from ios_backup_core.extractors.photos import PhotoExtractor
 from ios_backup_core.extractors.podcasts import podcasts_to_opml
 from ios_backup_core.extractors.calendar_events import events_to_ics
 from ios_backup_core.extractors.voicemail import VoicemailExtractor
+from ios_backup_core.extractors.messages import MessageExtractor
 from ios_backup_core.contacts import ContactResolver
 
 
@@ -48,6 +51,7 @@ photos = dict()
 events = dict()
 calls = dict()
 contacts = dict()
+contacts2 = None
 podcasts = dict()
 loyalty_db = None
 messages = dict()
@@ -75,6 +79,7 @@ logger.addHandler(ch)
 
 
 def open_backup(path, password=None):
+    """Opens a backup for further processing"""
     global reader, accessor, backup_dir
     try:
         backup_dir = path
@@ -106,11 +111,15 @@ def export_notes(dry_run=False):
         logger.info('Found %d notes', len(notes['notes']))
     else:
         i = 0
+        pattern = re.compile(r'[\?\*\|\<\>:"\\/]')
         for note in notes['notes']:
             filename = note['note_id']
             if not note['title'] == 'Untitled':
                 # Use note title as file name if one is given
+                # Do a basic sanitization of it, based on Windows exclusion list
+                # See https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
                 filename = note['title']
+                filename = re.sub(pattern,' ', filename)
             logger.info('Write note %d (%s) to file', i, filename)
             with open(os.path.join(home, 'Documents', f'{filename}.txt'), 'w', encoding='utf-8') as f:
                 f.write(note['body'])
@@ -223,25 +232,50 @@ def migrate_call_history(dry_run=False):
     else:
         # read everything
         calls = reader.calls(offset=0, limit=calls['total'])
-        calls_ch = list()
         temp_dict = dict()
 
+        for call in calls['calls']:
+            # Reshape output contents to match commhistory expectations
+            number = call['address']
+            if number not in temp_dict:
+                call_thread = dict()
+                call_thread['to'] = number
+                call_thread['type'] = 'call'
+                call_thread['events'] = list()
+                temp_dict[number] = call_thread
+            call_item = dict()
+            call_item['direction'] = 'out' if call['direction'] == 'outgoing' else 'in'
+            call_item['date'] = call['date']
+            # Compute end date from duration and start date
+            call_date = dt.datetime.fromisoformat(call['date'])
+            delta = dt.timedelta(seconds=call['duration'])
+            end_date = call_date + delta
+            call_item['endDate'] = end_date.isoformat()
+            if call['status'] == 'missed':
+                call_item['missed'] = True
+            temp_dict[number]['events'].append(call_item)
+
+        calls_ch = list(temp_dict.values())
         # Write JSON
         with open(os.path.join(home, 'calllogs.json'), mode='w', encoding='utf-8') as f:
             json.dump(calls_ch, f, indent=4)
+        logger.info('Wrote %d calls to JSON file', len(calls_ch))
 
         # Import it if running on device
         if pyotherside:
             subprocess.run('commhistory-tool import-json ~/calllogs.json', shell=True)
             subprocess.run('pkill voicecall-ui', shell=True)
+        logger.info('Call history migration complete')
 
 
 def migrate_contacts(dry_run=False):
-    global contacts
+    global contacts, contacts2
     if dry_run:
         resolver = ContactResolver()
         contacts = resolver.list_contacts(accessor)
-        logger.debug(contacts)
+        contacts2 = resolver.load_contacts(accessor)
+        #logger.debug(contacts)
+        logger.debug(contacts2)
         if pyotherside:
             pyotherside.send('analysis-complete', 'contacts', len(contacts['contacts']))
         logger.info('Found %d contacts', len(contacts['contacts']))
@@ -259,46 +293,78 @@ def migrate_messages(dry_run=False):
             pyotherside.send('analysis-complete', 'messages', msg_count)
         logger.info('Found %d messages', msg_count)
     else:
+        extractor = MessageExtractor()
         json_messages = list()
+        json_mms_messages = list()
+        sms_tmp = dict()
+        mms_tmp = dict()
 
-        for c in messages['conversations']:
-            pass
+        for conversation in messages['conversations']:
+            chat = dict()
+            chat['handle_id'] = conversation['chat_id']
+            chat['type'] = 'sms'
+            chat['messages'] = list()
+            chat['to'] = conversation['display_name']
+            #TODO phone number!
+            mms_chat = copy.deepcopy(chat)
+            messages = extractor.get_messages(accessor, conversation['chat_id'], contacts2,
+                                              limit=conversation['message_count'])
+            for message in messages['messages']:
+                msg = dict()
+                msg['date'] = message['date']
+                msg['direction'] = 'out' if message['is_from_me'] else 'in'
+                msg['text'] = message['text']
+                if message['has_attachments']:
+                    # MMS or iMessage, that comm_history does not support in json: set it aside
+                    msg['attachments'] = message['attachments']
+                    mms_chat['messages'].append(msg)
+                else:
+                    chat['messages'].append(msg)
+            if chat['messages']:
+                json_messages.append(chat)
+            if mms_chat['messages']:
+                json_mms_messages.append(mms_chat)
 
         # Write JSON
         with open(os.path.join(home, 'messages.json'), mode='w', encoding='utf-8') as f:
             json.dump(json_messages, f, indent=4)
+        with open(os.path.join(home, 'mms.json'), mode='w', encoding='utf-8') as f:
+            json.dump(json_mms_messages, f, indent=4)
 
-        # Import SMS through commhistory-
+        logger.info('Message extraction as JSON complete')
+
+        # Import SMS through commhistory-tool
         if pyotherside:
             subprocess.run('commhistory-tool import-json ~/messages.json', shell=True)
             subprocess.run('pkill jolla-messages', shell=True)
-
-    pass
+        logger.info('Messages migration complete')
 
 
 def migrate_pictures_and_videos(dry_run=False):
     global photos
+    media_extractor = PhotoExtractor()
     if dry_run:
-        media_extractor = PhotoExtractor()
         photos = media_extractor.list_photos(accessor)
         if pyotherside:
             pyotherside.send('analysis-complete', 'media', photos['total'])
         logger.info('Found %d media files', photos['total'])
     else:
         i = 0
+        photos = media_extractor.list_photos(accessor, limit=photos['total'])
         for media in photos['photos']:
-            if not pyotherside and i > 20:  # Debug condition
-                break
-            source_path = accessor.locate_file(media['file_hash'])
+            source_path = accessor.get_file(media['relative_path'], 'CameraRollDomain')
 
-            destination_path = os.path.join(home,
-                'Movies' if media['kind'] == 'video' else 'Pictures',
-                'Camera',
-                media['filename']
-            )
+            if source_path:
+                destination_path = os.path.join(home,
+                    'Videos' if media['kind'] == 'video' else 'Pictures',
+                    'Camera',
+                    media['filename']
+                )
 
-            logger.info('Copy %s to %s', source_path, destination_path)
-            shutil.copy2(source_path, destination_path)
+                logger.info('Copy %s to %s', source_path, destination_path)
+                shutil.copy2(source_path, destination_path)
+            else:
+                logger.error('%s not found in backup. Skipping', media['relative_path'])
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'media', i)
@@ -312,7 +378,7 @@ def migrate_user_docs(dry_run=False):
         docs.extend(accessor.list_files(path_like='File Provider Storage/%'))
         if pyotherside:
             pyotherside.send('analysis-complete', 'documents', len(docs))
-        logger.debug(docs)
+        #logger.debug(docs)
         logger.info('Found %d documents', len(docs))
     else:
         i = 0
@@ -341,13 +407,15 @@ def export_voice_memos(dry_run=False):
         logger.info('Found %d memos',len(voice_memos))
     else:
         i = 0
+        recordings_path = os.path.join(home, 'Documents', 'Recordings')
+        if voice_memos:
+            os.makedirs(recordings_path, exist_ok=True)
         for memo in voice_memos:
             src = accessor.get_file(memo['path'], memo['domain'])
             if src:
                 filename = os.path.basename(memo['path'])
                 logger.info('Copy %s as %s', src, filename)
-                shutil.copy2(src,
-                             os.path.join(home, 'Recordings', filename))
+                shutil.copy2(src, recordings_path)
             else:
                 logger.error(f'Error when getting file {memo['path']}')
             i += 1
@@ -377,6 +445,7 @@ def export_voicemail(dry_run=False):
                 pyotherside.send('migration-progress', 'voicemail', i)
         logger.info('Voicemail extraction complete')
 
+
 # Map functions to keyword used in UI
 functions = {
     'calls': migrate_call_history,
@@ -386,11 +455,12 @@ functions = {
     'documents': migrate_user_docs,
     'loyalty': export_loyalty,  # OK
     'messages': migrate_messages,
-    'media': migrate_pictures_and_videos,
+    'media': migrate_pictures_and_videos,  # OK
     'memos': export_voice_memos,  # OK
-    'notes': export_notes,
+    'notes': export_notes,  # OK
     'events': export_calendar  # OK
 }
+
 
 def migrate(migrations, dry_run=False):
     """ Parent function to call specific migrations """
@@ -418,4 +488,4 @@ if __name__ == '__main__':
     backup_dir = sys.argv[1]
     open_backup(backup_dir)
     migrate([], True)
-    migrate(['documents']) # 'documents', 'media'])
+    migrate(['media']) # 'documents', 'media'])

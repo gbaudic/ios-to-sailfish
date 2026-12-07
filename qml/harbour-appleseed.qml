@@ -39,7 +39,11 @@ ApplicationWindow {
         }
 
         function migrate(types) {
-            call('bridge.migrate', [types])
+            call('bridge.runner.migrate', [types])
+        }
+        
+        function analyze() {
+            call('bridge.runner.migrate', [[], true])
         }
 
         function forwardPassword(password) {

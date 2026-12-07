@@ -26,6 +26,7 @@ import json
 import sys
 import sqlite3
 import time
+import threading
 import subprocess
 import datetime as dt
 from pathlib import Path
@@ -63,7 +64,7 @@ backup_dir = ""
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-fh = logging.FileHandler(os.path.join(home, 'appleseed.log'), encoding='utf-8')
+fh = logging.FileHandler(os.path.join(home, 'harbour-appleseed.log'), encoding='utf-8')
 fh.setLevel(logging.DEBUG)
 ch = logging.StreamHandler()
 ch.setLevel(logging.DEBUG)
@@ -298,6 +299,8 @@ def migrate_messages(dry_run=False):
         json_mms_messages = list()
         sms_tmp = dict()
         mms_tmp = dict()
+        attachments_path = os.path.join(home, 'appleseed', 'mmsfiles')
+        os.makedirs(attachments_path, exist_ok=True)
 
         for conversation in messages['conversations']:
             chat = dict()
@@ -316,7 +319,20 @@ def migrate_messages(dry_run=False):
                 msg['text'] = message['text']
                 if message['has_attachments']:
                     # MMS or iMessage, that comm_history does not support in json: set it aside
-                    msg['attachments'] = message['attachments']
+                    attachments_filtered = list()
+                    for attachment in message['attachments']:
+                        # Normalize path
+                        file_path = attachment['filename']
+                        file_path = file_path[file_path.find('Library'):]
+                        source_path = accessor.get_file(file_path, 'MediaDomain')
+
+                        if source_path:
+                            logger.info('Copy %s to %s', source_path, attachments_path)
+                            shutil.copy2(source_path, os.path.join(attachments_path, attachment['transfer_name']))
+                            attachments_filtered.append(attachment)
+                        else:
+                            logger.error('%s not found in backup. Skipping', file_path)
+                    msg['attachments'] = attachments_filtered
                     mms_chat['messages'].append(msg)
                 else:
                     chat['messages'].append(msg)
@@ -483,9 +499,24 @@ def migrate(migrations, dry_run=False):
         if pyotherside:
             pyotherside.send('migration-complete')
 
+class Runner:
+    def __init__(self):
+        # Set bgthread to a finished thread so we never
+        # have to check if it is None.
+        self.bgthread = threading.Thread()
+        self.bgthread.start()
+
+    def run(self, migrations, dry_run=False):
+        if self.bgthread.is_alive():
+            return
+        self.bgthread = threading.Thread(target=migrate, args=(migrations, dry_run))
+        self.bgthread.start()
+
+runner = Runner()
+
 
 if __name__ == '__main__':
     backup_dir = sys.argv[1]
     open_backup(backup_dir)
     migrate([], True)
-    migrate(['media']) # 'documents', 'media'])
+    migrate(['messages']) # 'documents', 'media'])

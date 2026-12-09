@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /* 
  * ios-to-sailfish - A collection of Python scripts to easily migrate from iOS to SailfishOS
  * Copyright (c) 2026 G. Baudic

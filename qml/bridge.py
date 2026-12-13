@@ -48,6 +48,7 @@ from ios_backup_core.contacts import ContactResolver
 reader = None
 accessor = None
 home = Path.home()
+working_dir = os.path.join(home, 'Documents', 'appleseed')
 notes = dict()
 photos = dict()
 events = dict()
@@ -60,12 +61,13 @@ messages = dict()
 voicemail = dict()
 voice_memos = list()
 docs = list()
+history = dict()
 backup_dir = ""
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-fh = logging.FileHandler(os.path.join(home, 'harbour-appleseed.log'), encoding='utf-8')
+fh = logging.FileHandler(os.path.join(home, 'Documents', 'harbour-appleseed.log'), encoding='utf-8')
 fh.setLevel(logging.DEBUG)
 ch = logging.StreamHandler()
 ch.setLevel(logging.DEBUG)
@@ -78,6 +80,8 @@ ch.setFormatter(formatter)
 # add handlers to logger
 logger.addHandler(fh)
 logger.addHandler(ch)
+
+os.makedirs(working_dir, exist_ok=True)
 
 
 def open_backup(path, password=None):
@@ -105,6 +109,7 @@ def open_backup(path, password=None):
 
 
 def export_notes(dry_run=False):
+    """Export contents of Notes app into text files"""
     global notes
     if dry_run:
         notes = reader.notes()
@@ -120,10 +125,11 @@ def export_notes(dry_run=False):
                 # Use note title as file name if one is given
                 # Do a basic sanitization of it, based on Windows exclusion list
                 # See https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+                # This should only be needed for off-device testing, though
                 filename = note['title']
                 filename = re.sub(pattern,' ', filename)
             logger.info('Write note %d (%s) to file', i, filename)
-            with open(os.path.join(home, 'Documents', f'{filename}.txt'), 'w', encoding='utf-8') as f:
+            with open(os.path.join(home, 'Documents', 'appleseed', f'{filename}.txt'), 'w', encoding='utf-8') as f:
                 f.write(note['body'])
             i += 1
             if pyotherside:
@@ -132,6 +138,7 @@ def export_notes(dry_run=False):
 
 
 def export_podcasts(dry_run=False):
+    """Export podcast subscriptions as OPML file"""
     global podcasts
     if dry_run:
         podcasts = reader.podcasts()
@@ -140,7 +147,7 @@ def export_podcasts(dry_run=False):
         logger.info('Found %d podcasts', len(podcasts['podcasts']))
     else:
         opml = podcasts_to_opml(podcasts['podcasts'])
-        with open(os.path.join(home, 'Downloads', 'podcasts.opml'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(home, 'Documents', 'appleseed', 'podcasts.opml'), 'w', encoding='utf-8') as f:
             f.write(opml)
         logger.info('Wrote podcasts to podcasts.opml')
         if pyotherside:
@@ -148,6 +155,7 @@ def export_podcasts(dry_run=False):
 
 
 def export_calendar(dry_run=False):
+    """Export calendar events as ics file"""
     global events
     if dry_run:
         events = reader.calendar_events()
@@ -155,7 +163,7 @@ def export_calendar(dry_run=False):
             pyotherside.send('analysis-complete', 'events', len(events['events']))
         logger.info('Found %d events', len(events['events']))
     else:
-        with open(os.path.join(home, "events.ics"), mode="w", encoding="utf-8", newline="") as f:
+        with open(os.path.join(home, 'Documents', 'appleseed', "events.ics"), mode="w", encoding="utf-8", newline="") as f:
             f.write(events_to_ics(events['events']))
         if pyotherside:
             pyotherside.send('migration-progress', 'events', len(events['events']))
@@ -163,6 +171,7 @@ def export_calendar(dry_run=False):
 
 
 def export_loyalty(dry_run=False):
+    """Export loyalty cards data from Fira app"""
     global loyalty_db
     records = 0
     if dry_run:
@@ -214,7 +223,7 @@ def export_loyalty(dry_run=False):
             finally:
                 conn.close()
 
-            with open(os.path.join(home, 'sailcards.json'), 'w', encoding='utf-8') as outfile:
+            with open(os.path.join(home, 'Documents', 'appleseed', 'sailcards.json'), 'w', encoding='utf-8') as outfile:
                 json.dump(handles, outfile, indent=4)
 
             if pyotherside:
@@ -225,6 +234,7 @@ def export_loyalty(dry_run=False):
 
 
 def migrate_call_history(dry_run=False):
+    """Export and migrate call history"""
     global calls
     if dry_run:
         calls = reader.calls()
@@ -259,25 +269,25 @@ def migrate_call_history(dry_run=False):
 
         calls_ch = list(temp_dict.values())
         # Write JSON
-        with open(os.path.join(home, 'calllogs.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(home, 'Documents', 'appleseed', 'calllogs.json'), mode='w', encoding='utf-8') as f:
             json.dump(calls_ch, f, indent=4)
         logger.info('Wrote %d calls to JSON file', len(calls_ch))
+        logger.info('Call history export complete')
 
-        # Import it if running on device
-        if pyotherside:
-            subprocess.run('commhistory-tool import-json ~/calllogs.json', shell=True)
-            subprocess.run('pkill voicecall-ui', shell=True)
-        logger.info('Call history migration complete')
+
+def import_call_history():
+    """Import call history"""
+    subprocess.run('commhistory-tool import-json ~/Documents/appleseed/calllogs.json', shell=True)
+    subprocess.run('pkill voicecall-ui', shell=True)
 
 
 def migrate_contacts(dry_run=False):
+    """Export and migrate contacts through a VCF file"""
     global contacts, contacts2
     if dry_run:
         resolver = ContactResolver()
         contacts = resolver.list_contacts(accessor)
         contacts2 = resolver.load_contacts(accessor)
-        #logger.debug(contacts)
-        logger.debug(contacts2)
         if pyotherside:
             pyotherside.send('analysis-complete', 'contacts', len(contacts['contacts']))
         logger.info('Found %d contacts', len(contacts['contacts']))
@@ -287,6 +297,7 @@ def migrate_contacts(dry_run=False):
 
 
 def migrate_messages(dry_run=False):
+    """Extract all messages (SMS, MMS/RCS with attachments)"""
     global messages
     if dry_run:
         messages = reader.messages()
@@ -298,9 +309,7 @@ def migrate_messages(dry_run=False):
         extractor = MessageExtractor()
         json_messages = list()
         json_mms_messages = list()
-        sms_tmp = dict()
-        mms_tmp = dict()
-        attachments_path = os.path.join(home, 'appleseed', 'mmsfiles')
+        attachments_path = os.path.join(home, 'Documents', 'appleseed', 'mmsfiles')
         os.makedirs(attachments_path, exist_ok=True)
 
         for conversation in messages['conversations']:
@@ -343,21 +352,25 @@ def migrate_messages(dry_run=False):
                 json_mms_messages.append(mms_chat)
 
         # Write JSON
-        with open(os.path.join(home, 'messages.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(home, 'Documents', 'appleseed', 'messages.json'), mode='w', encoding='utf-8') as f:
             json.dump(json_messages, f, indent=4)
-        with open(os.path.join(home, 'mms.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(home, 'Documents', 'appleseed', 'mms.json'), mode='w', encoding='utf-8') as f:
             json.dump(json_mms_messages, f, indent=4)
-
+        msg_count = sum([c['message_count'] for c in messages['conversations']])
+        if pyotherside:
+            pyotherside.send('migration-progress', 'messages', msg_count)
         logger.info('Message extraction as JSON complete')
 
-        # Import SMS through commhistory-tool
-        if pyotherside:
-            subprocess.run('commhistory-tool import-json ~/messages.json', shell=True)
-            subprocess.run('pkill jolla-messages', shell=True)
-        logger.info('Messages migration complete')
+
+def import_messages():
+    """Import messages through commhistory-tool """
+    subprocess.run('commhistory-tool import-json ~/Documents/appleseed/messages.json', shell=True)
+    subprocess.run('pkill jolla-messages', shell=True)
+    logger.info('Messages import complete')
 
 
 def migrate_pictures_and_videos(dry_run=False):
+    """Extract media from backup and put it at its place"""
     global photos
     media_extractor = PhotoExtractor()
     if dry_run:
@@ -389,6 +402,7 @@ def migrate_pictures_and_videos(dry_run=False):
 
 
 def migrate_user_docs(dry_run=False):
+    """Migrate user documents"""
     global docs
     if dry_run:
         docs = list()
@@ -456,11 +470,28 @@ def export_voicemail(dry_run=False):
             if voicemail_path:
                 logger.info('Copy %s', voicemail_path)
                 shutil.copy2(voicemail_path,
-                             os.path.join(home, 'Documents'))
+                             os.path.join(home, 'Documents', 'appleseed'))
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'voicemail', i)
         logger.info('Voicemail extraction complete')
+
+
+def export_browser_history(dry_run=False):
+    """ Export history """
+    global history
+    if dry_run:
+        history = reader.browser_history()
+        logger.info('Found %d history records', history['total'])
+        if pyotherside:
+            pyotherside.send('analysis-complete', 'history', history['total'])
+    else:
+        # Write JSON
+        with open(os.path.join(home, 'Documents', 'appleseed', 'browser_history.json'), mode='w', encoding='utf-8') as f:
+            json.dump(history['visits'], f, indent=4)
+        if pyotherside:
+            pyotherside.send('migration-progress', 'history', history['total'])
+        logger.info('History extraction complete')
 
 
 # Map functions to keyword used in UI
@@ -475,7 +506,8 @@ functions = {
     'media': migrate_pictures_and_videos,  # OK
     'memos': export_voice_memos,  # OK
     'notes': export_notes,  # OK
-    'events': export_calendar  # OK
+    'events': export_calendar,  # OK
+    'history': export_browser_history
 }
 
 
@@ -488,6 +520,8 @@ def migrate(migrations, dry_run=False):
                 fun(dry_run)
             except Exception as e:
                 logger.exception('Analysis function %s failed', key)
+                if pyotherside:
+                    pyotherside.send('python-error', str(e))
     else:
         # Only migrate what is in the migrations list
         # The actual order should mirror the UI
@@ -496,9 +530,12 @@ def migrate(migrations, dry_run=False):
                 functions[migration]()
             except Exception as e:
                 logger.exception('Migration function %s failed', migration)
+                if pyotherside:
+                    pyotherside.send('python-error', str(e))
         logger.info('Migration complete')
         if pyotherside:
             pyotherside.send('migration-complete')
+
 
 class Runner:
     def __init__(self):

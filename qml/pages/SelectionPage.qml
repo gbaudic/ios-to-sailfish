@@ -160,6 +160,15 @@ Page {
             enabled: count > 0 && !isMigrating
             description: QT_TR_NOOP("Extract voicemail messages if they are stored on the device. Depending on your provider, it may not be the case.")
         }
+        ListElement {
+            name: QT_TR_NOOP("Browsers history (%1)")
+            key: "history"
+            count: 0
+            currentCount: 0
+            checked: true
+            enabled: count > 0 && !isMigrating
+            description: QT_TR_NOOP("Export the consolidated browser history as a JSON file")
+        }
     }
 
     Label {
@@ -221,7 +230,7 @@ Page {
                 text: qsTr("Start migration")
                 onClicked: { 
                     if (!isComplete && !isMigrating) {  // Avoid repeated runs
-                        remorse.execute(qsTr("Migrating..."), doMigrate)
+                        remorse.execute(qsTr("Starting migration..."), doMigrate)
                     } else {
                         Notices.show(qsTr("Migration already done"), Notice.Short)
                     }
@@ -276,6 +285,7 @@ Page {
             Notices.show(qsTr("No migration selected"))
         } else {
             isMigrating = true
+            console.log(migrations)
             python.migrate(migrations)
         }
     }

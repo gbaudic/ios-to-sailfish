@@ -51,6 +51,7 @@ ApplicationWindow {
             setHandler('migration-ready', migrationReady)
             setHandler('migration-progress', migrationProgress)
             setHandler('migration-complete', migrationComplete)
+            setHandler('python-error', pythonError)
 
             addImportPath(Qt.resolvedUrl('.'));
 

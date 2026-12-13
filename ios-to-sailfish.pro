@@ -27,13 +27,16 @@ decrypt.path = $${DEPLOY_PATH}/
 pytypedstream.files = python-typedstream/src/*
 pytypedstream.path = $${DEPLOY_PATH}/
 
+bridge.files = bridge.py
+bridge.path = $${DEPLOY_PATH}/
+
 INSTALLS += \
     backup \
     decrypt \
-    pytypedstream
+    pytypedstream \
+    bridge
 
 DISTFILES += qml/harbour-appleseed.qml \
-    qml/bridge.py \
     qml/cover/CoverPage.qml \
     qml/pages/AboutPage.qml \
     qml/pages/FirstPage.qml \

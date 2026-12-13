@@ -53,7 +53,7 @@ ApplicationWindow {
             setHandler('migration-complete', migrationComplete)
             setHandler('python-error', pythonError)
 
-            addImportPath(Qt.resolvedUrl('.'));
+            addImportPath(Qt.resolvedUrl('..'));
 
             importModule('bridge', function () {});
         }

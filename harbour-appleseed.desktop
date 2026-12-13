@@ -12,4 +12,4 @@ ApplicationName=harbour-appleseed
 # * Calendar, CommunicationHistory, Contacts, Documents, Messages, Pictures, Videos: to add migrated data at its place
 # * MediaIndexing: just in case because we will add pictures and videos
 # * Downloads, RemovableMedia: to access the backup
-Permissions=Calendar;CommunicationHistory;Contacts;Documents;Downloads;MediaIndexing;Messages;Pictures;RemovableMedia;Videos
+Permissions=Calendar;CommunicationHistory;Contacts;Documents;Downloads;MediaIndexing;Messages;Pictures;PublicDir;RemovableMedia;UserDirs;Videos

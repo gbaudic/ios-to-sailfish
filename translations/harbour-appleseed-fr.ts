@@ -100,10 +100,6 @@
         <translation>Abonnements de podcasts (%1)</translation>
     </message>
     <message>
-        <source>Export the podcast subscriptions to an OPML file, suitable for import in AntennaPod or gPodder. Podcast downloads are not managed.</source>
-        <translation>Exporte les abonnements de podcast vers un fichier OPML compatible avec AntennaPod ou gPodder. Les téléchargements ne sont pas gérés.</translation>
-    </message>
-    <message>
         <source>Documents (%1)</source>
         <translation>Documents (%1)</translation>
     </message>
@@ -172,10 +168,6 @@
         <translation>Démarrer migration</translation>
     </message>
     <message>
-        <source>Migrating...</source>
-        <translation>Migration...</translation>
-    </message>
-    <message>
         <source>Migration already done</source>
         <translation>Migration déjà effectuée</translation>
     </message>
@@ -186,6 +178,38 @@
     <message>
         <source>No migration selected</source>
         <translation>Aucune migration sélectionnée</translation>
+    </message>
+    <message>
+        <source>Export the podcast subscriptions to an OPML file, suitable for import in any app supporting this such as AntennaPod, gPodder, Sailcast... Podcast downloads are not managed.</source>
+        <translation>Exporte les abonnements de podcasts vers un fichier OPML, à importer dans n&apos;importe quelle app supportant ce format comme AntennaPod, gPodder, Sailcast... Les téléchargements ne sont pas gérés.</translation>
+    </message>
+    <message>
+        <source>Voice memos (%1)</source>
+        <translation>Mémos vocaux (%1)</translation>
+    </message>
+    <message>
+        <source>Export your voice memos</source>
+        <translation>Exporte vos mémos vocaux</translation>
+    </message>
+    <message>
+        <source>Voicemail (%1)</source>
+        <translation>Répondeur (%1)</translation>
+    </message>
+    <message>
+        <source>Extract voicemail messages if they are stored on the device. Depending on your provider, it may not be the case.</source>
+        <translation>Extrait les messages vocaux s&apos;ils sont stockés sur l&apos;appareil. Selon votre opérateur, ce n&apos;est pas forcément le cas.</translation>
+    </message>
+    <message>
+        <source>Browsers history (%1)</source>
+        <translation>Historique des navigateurs (%1)</translation>
+    </message>
+    <message>
+        <source>Export the consolidated browser history as a JSON file</source>
+        <translation>Exporte l&apos;historique consolidé des navigateurs sous forme de fichier JSON</translation>
+    </message>
+    <message>
+        <source>Starting migration...</source>
+        <translation>Démarrage de la migration...</translation>
     </message>
 </context>
 </TS>

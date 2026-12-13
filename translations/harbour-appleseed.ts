@@ -100,10 +100,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Export the podcast subscriptions to an OPML file, suitable for import in AntennaPod or gPodder. Podcast downloads are not managed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Documents (%1)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -172,10 +168,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Migrating...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Migration already done</source>
         <translation type="unfinished"></translation>
     </message>
@@ -185,6 +177,38 @@
     </message>
     <message>
         <source>No migration selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export the podcast subscriptions to an OPML file, suitable for import in any app supporting this such as AntennaPod, gPodder, Sailcast... Podcast downloads are not managed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice memos (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export your voice memos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voicemail (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extract voicemail messages if they are stored on the device. Depending on your provider, it may not be the case.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browsers history (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export the consolidated browser history as a JSON file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starting migration...</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -35,7 +35,7 @@ try:
     import pyotherside
 except ImportError:
     pyotherside = None
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'ios-backup-core', 'src'))
+sys.path.append(os.path.join(os.path.dirname(__file__), 'ios-backup-core', 'src'))
 from ios_backup_core.backup import BackupReader, LocalBackupAccessor, open_local_backup
 from ios_backup_core.extractors.photos import PhotoExtractor
 from ios_backup_core.extractors.podcasts import podcasts_to_opml
@@ -405,11 +405,21 @@ def migrate_user_docs(dry_run=False):
     """Migrate user documents"""
     global docs
     if dry_run:
-        docs = list()
-        docs.extend(accessor.list_files(path_like='File Provider Storage/%'))
+        docs = accessor.list_files(path_like='File Provider Storage/%')
+        extra_docs = accessor.list_files(path_like='Documents/%')
+        for doc in extra_docs:
+            if '.Trash' not in doc['path'] and doc['domain'] in ['AppDomain-com.apple.Numbers',
+                                                                 'AppDomain-com.apple.Pages',
+                                                                 'AppDomain-com.apple.Keynote',
+                                                                 'AppDomain-com.apple.iMovie',
+                                                                 'AppDomain-com.apple.GarageBand',
+                                                                 'AppDomain-com.foxitcorporation.reader',
+                                                                 'AppDomain-org.mozilla.ios.Firefox']:
+                docs.append(doc)
+
         if pyotherside:
             pyotherside.send('analysis-complete', 'documents', len(docs))
-        #logger.debug(docs)
+        logger.debug(docs)
         logger.info('Found %d documents', len(docs))
     else:
         i = 0
@@ -557,4 +567,4 @@ if __name__ == '__main__':
     backup_dir = sys.argv[1]
     open_backup(backup_dir)
     migrate([], True)
-    migrate(['messages']) # 'documents', 'media'])
+    migrate(['documents']) # 'documents', 'media'])

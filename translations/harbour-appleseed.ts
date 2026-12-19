@@ -57,6 +57,10 @@
         <source>Appleseed</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Selected directory: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PasswordDialog</name>

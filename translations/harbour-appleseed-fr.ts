@@ -9,7 +9,7 @@
     </message>
     <message>
         <source>License: GPLv3 or later</source>
-        <translation>Licence: GPLv3 ou ultérieure</translation>
+        <translation>Licence : GPLv3 ou ultérieure</translation>
     </message>
     <message>
         <source>Website: </source>
@@ -56,6 +56,10 @@
     <message>
         <source>Appleseed</source>
         <translation>Appleseed</translation>
+    </message>
+    <message>
+        <source>Selected directory: %1</source>
+        <translation>Dossier sélectionné : %1</translation>
     </message>
 </context>
 <context>

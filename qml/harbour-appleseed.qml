@@ -41,6 +41,7 @@ ApplicationWindow {
         signal migrationReady()
         signal migrationProgress(string type, int index)
         signal migrationComplete()
+        signal openingComplete()
         signal pythonError(string message)
 
         Component.onCompleted: {
@@ -48,9 +49,10 @@ ApplicationWindow {
             setHandler('not-a-backup', notABackup)
             setHandler('decryption-error', decryptionError)
             setHandler('analysis-complete', analysisComplete)
-            setHandler('migration-ready', migrationReady)
+            setHandler('migration-ready', python.migrationReady)
             setHandler('migration-progress', migrationProgress)
             setHandler('migration-complete', migrationComplete)
+            setHandler('opening-complete', openingComplete)
             setHandler('python-error', pythonError)
 
             addImportPath(Qt.resolvedUrl('..'));
@@ -59,11 +61,11 @@ ApplicationWindow {
         }
 
         function migrate(types) {
-            call('bridge.runner.migrate', [types])
+            call('bridge.runner.run', [types])
         }
         
-        function analyze() {
-            call('bridge.runner.migrate', [[], true])
+        onOpeningComplete: {
+            call('bridge.runner.run', [[], true])
         }
 
         function forwardPassword(password) {
@@ -78,6 +80,10 @@ ApplicationWindow {
 
         onError: {
             console.error('Python failure: ', traceback);
+        }
+
+        onReceived: {
+            console.log('unhandled message: ' + data);
         }
     }
 }

@@ -67,7 +67,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Migrate the contacts with ContactImporter")
         }
         ListElement {

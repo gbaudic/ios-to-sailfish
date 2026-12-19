@@ -92,6 +92,8 @@ def open_backup(path, password=None):
         accessor = open_local_backup(path, password)
         reader = BackupReader(accessor)
         logger.info('Successfully opened backup %s with%s password', path, '' if password else 'out')
+        if pyotherside:
+            pyotherside.send('opening-complete')
     except ValueError as e:
         msg = e.args[0]
         if 'Not a valid backup' in msg:
@@ -419,7 +421,6 @@ def migrate_user_docs(dry_run=False):
 
         if pyotherside:
             pyotherside.send('analysis-complete', 'documents', len(docs))
-        logger.debug(docs)
         logger.info('Found %d documents', len(docs))
     else:
         i = 0
@@ -431,7 +432,7 @@ def migrate_user_docs(dry_run=False):
                 shutil.copy2(src,
                              os.path.join(home, 'Documents', filename))
             else:
-                logger.error(f'Error when getting file {doc['path']}')
+                logger.error('Error when getting file %s', doc['path'])
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'documents', i)
@@ -445,7 +446,7 @@ def export_voice_memos(dry_run=False):
         voice_memos = accessor.list_files(path_like='Recordings/%.m4a')
         if pyotherside:
             pyotherside.send('analysis-complete', 'memos', len(voice_memos))
-        logger.info('Found %d memos',len(voice_memos))
+        logger.info('Found %d memos', len(voice_memos))
     else:
         i = 0
         recordings_path = os.path.join(home, 'Documents', 'Recordings')
@@ -458,7 +459,7 @@ def export_voice_memos(dry_run=False):
                 logger.info('Copy %s as %s', src, filename)
                 shutil.copy2(src, recordings_path)
             else:
-                logger.error(f'Error when getting file {memo['path']}')
+                logger.error('Error when getting file %s', memo['path'])
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'memos', i)
@@ -532,9 +533,12 @@ def migrate(migrations, dry_run=False):
                 logger.exception('Analysis function %s failed', key)
                 if pyotherside:
                     pyotherside.send('python-error', str(e))
+        if pyotherside:
+            pyotherside.send('migration-ready')
     else:
         # Only migrate what is in the migrations list
         # The actual order should mirror the UI
+        logger.info('Requested migrations: %s', migrations)
         for migration in migrations:
             try:
                 functions[migration]()
@@ -563,8 +567,8 @@ class Runner:
 runner = Runner()
 
 
-if __name__ == '__main__':
-    backup_dir = sys.argv[1]
-    open_backup(backup_dir)
-    migrate([], True)
-    migrate(['documents']) # 'documents', 'media'])
+#if __name__ == '__main__':
+#    backup_dir = sys.argv[1]
+#    open_backup(backup_dir)
+#    migrate([], True)
+#    migrate(['documents']) # 'documents', 'media'])

@@ -54,12 +54,12 @@ Page {
         // PullDownMenu and PushUpMenu must be declared in SilicaFlickable, SilicaListView or SilicaGridView
         PullDownMenu {
             MenuItem {
-                text: qsTr("Select backup folder")
-                onClicked: pageStack.push(backupFolderPickerPage)
-            }
-            MenuItem {
                 text: qsTr("About")
                 onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
+            }
+            MenuItem {
+                text: qsTr("Select backup folder")
+                onClicked: pageStack.push(backupFolderPickerPage)
             }
         }
 
@@ -78,11 +78,25 @@ Page {
                 title: qsTr("Appleseed")
             }
             Label {
+                id: instruction
                 x: Theme.horizontalPageMargin
+                height: parent.height
+                width: parent.width - Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
                 verticalAlignment: "AlignVCenter"
                 horizontalAlignment: "AlignHCenter"
                 text: qsTr("Please select the folder containing backup data")
                 visible: directoryPath === ""
+                font.pixelSize: Theme.fontSizeLarge
+            }
+            Label {
+                id: selectedPath
+                x: Theme.horizontalPageMargin
+                width: parent.width - Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                horizontalAlignment: "AlignHCenter"
+                text: qsTr("Selected directory: %1").arg(directoryPath)
+                visible: directoryPath !== ""
                 font.pixelSize: Theme.fontSizeLarge
             }
         }

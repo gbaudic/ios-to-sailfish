@@ -131,7 +131,7 @@ def export_notes(dry_run=False):
                 filename = note['title']
                 filename = re.sub(pattern,' ', filename)
             logger.info('Write note %d (%s) to file', i, filename)
-            with open(os.path.join(home, 'Documents', 'appleseed', f'{filename}.txt'), 'w', encoding='utf-8') as f:
+            with open(os.path.join(working_dir, f'{filename}.txt'), 'w', encoding='utf-8') as f:
                 f.write(note['body'])
             i += 1
             if pyotherside:
@@ -149,7 +149,7 @@ def export_podcasts(dry_run=False):
         logger.info('Found %d podcasts', len(podcasts['podcasts']))
     else:
         opml = podcasts_to_opml(podcasts['podcasts'])
-        with open(os.path.join(home, 'Documents', 'appleseed', 'podcasts.opml'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(working_dir, 'podcasts.opml'), 'w', encoding='utf-8') as f:
             f.write(opml)
         logger.info('Wrote podcasts to podcasts.opml')
         if pyotherside:
@@ -165,7 +165,7 @@ def export_calendar(dry_run=False):
             pyotherside.send('analysis-complete', 'events', len(events['events']))
         logger.info('Found %d events', len(events['events']))
     else:
-        with open(os.path.join(home, 'Documents', 'appleseed', "events.ics"), mode="w", encoding="utf-8", newline="") as f:
+        with open(os.path.join(working_dir, "events.ics"), mode="w", encoding="utf-8", newline="") as f:
             f.write(events_to_ics(events['events']))
         if pyotherside:
             pyotherside.send('migration-progress', 'events', len(events['events']))
@@ -225,7 +225,7 @@ def export_loyalty(dry_run=False):
             finally:
                 conn.close()
 
-            with open(os.path.join(home, 'Documents', 'appleseed', 'sailcards.json'), 'w', encoding='utf-8') as outfile:
+            with open(os.path.join(working_dir, 'sailcards.json'), 'w', encoding='utf-8') as outfile:
                 json.dump(handles, outfile, indent=4)
 
             if pyotherside:
@@ -271,7 +271,7 @@ def migrate_call_history(dry_run=False):
 
         calls_ch = list(temp_dict.values())
         # Write JSON
-        with open(os.path.join(home, 'Documents', 'appleseed', 'calllogs.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(working_dir, 'calllogs.json'), mode='w', encoding='utf-8') as f:
             json.dump(calls_ch, f, indent=4)
         logger.info('Wrote %d calls to JSON file', len(calls_ch))
         logger.info('Call history export complete')
@@ -279,8 +279,16 @@ def migrate_call_history(dry_run=False):
 
 def import_call_history():
     """Import call history"""
-    subprocess.run('commhistory-tool import-json ~/Documents/appleseed/calllogs.json', shell=True)
-    subprocess.run('pkill voicecall-ui', shell=True)
+    try:
+        subprocess.run('commhistory-tool import-json ~/Documents/appleseed/calllogs.json', shell=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
+    except subprocess.CalledProcessError as e:
+        logger.exception(e)
+        if pyotherside:
+            pyotherside.send('python-error', str(e))
+    else:
+        subprocess.run('pkill voicecall-ui', shell=True)
+        logger.info('Call import complete')
 
 
 def migrate_contacts(dry_run=False):
@@ -354,9 +362,9 @@ def migrate_messages(dry_run=False):
                 json_mms_messages.append(mms_chat)
 
         # Write JSON
-        with open(os.path.join(home, 'Documents', 'appleseed', 'messages.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(working_dir, 'messages.json'), mode='w', encoding='utf-8') as f:
             json.dump(json_messages, f, indent=4)
-        with open(os.path.join(home, 'Documents', 'appleseed', 'mms.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(working_dir, 'mms.json'), mode='w', encoding='utf-8') as f:
             json.dump(json_mms_messages, f, indent=4)
         msg_count = sum([c['message_count'] for c in messages['conversations']])
         if pyotherside:
@@ -366,9 +374,16 @@ def migrate_messages(dry_run=False):
 
 def import_messages():
     """Import messages through commhistory-tool """
-    subprocess.run('commhistory-tool import-json ~/Documents/appleseed/messages.json', shell=True)
-    subprocess.run('pkill jolla-messages', shell=True)
-    logger.info('Messages import complete')
+    try:
+        subprocess.run('commhistory-tool import-json ~/Documents/appleseed/messages.json', shell=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
+    except subprocess.CalledProcessError as e:
+        logger.exception(e)
+        if pyotherside:
+            pyotherside.send('python-error', str(e))
+    else:
+        subprocess.run('pkill jolla-messages', shell=True)
+        logger.info('Messages import complete')
 
 
 def migrate_pictures_and_videos(dry_run=False):
@@ -480,8 +495,7 @@ def export_voicemail(dry_run=False):
             voicemail_path = voicemail_extractor.get_audio_path(accessor, message['id'])
             if voicemail_path:
                 logger.info('Copy %s', voicemail_path)
-                shutil.copy2(voicemail_path,
-                             os.path.join(home, 'Documents', 'appleseed'))
+                shutil.copy2(voicemail_path, working_dir)
             i += 1
             if pyotherside:
                 pyotherside.send('migration-progress', 'voicemail', i)
@@ -498,7 +512,7 @@ def export_browser_history(dry_run=False):
             pyotherside.send('analysis-complete', 'history', history['total'])
     else:
         # Write JSON
-        with open(os.path.join(home, 'Documents', 'appleseed', 'browser_history.json'), mode='w', encoding='utf-8') as f:
+        with open(os.path.join(working_dir, 'browser_history.json'), mode='w', encoding='utf-8') as f:
             json.dump(history['visits'], f, indent=4)
         if pyotherside:
             pyotherside.send('migration-progress', 'history', history['total'])

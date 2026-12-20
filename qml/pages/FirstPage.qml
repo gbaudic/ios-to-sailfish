@@ -80,8 +80,9 @@ Page {
             Label {
                 id: instruction
                 x: Theme.horizontalPageMargin
-                height: parent.height
                 width: parent.width - Theme.horizontalPageMargin
+                horizontalCenter: parent.horizontalCenter
+                verticalCenter: parent.verticalCenter
                 wrapMode: Text.WordWrap
                 verticalAlignment: "AlignVCenter"
                 horizontalAlignment: "AlignHCenter"

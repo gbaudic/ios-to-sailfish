@@ -1,0 +1,6 @@
+version = 1
+
+[[annotations]]
+path = "icons/*"
+SPDX-FileCopyrightText = "2026 Gwilherm Baudic <gbaudic@users.noreply.github.com>"
+SPDX-License-Identifier = "CC0-1.0"

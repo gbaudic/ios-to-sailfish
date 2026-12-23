@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2026 Gwilherm Baudic <gbaudic@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # ios-to-sailfish - A collection of Python scripts to easily migrate from iOS to SailfishOS

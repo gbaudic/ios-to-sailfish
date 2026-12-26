@@ -50,7 +50,7 @@ ApplicationWindow {
             setHandler('not-a-backup', notABackup)
             setHandler('decryption-error', decryptionError)
             setHandler('analysis-complete', analysisComplete)
-            setHandler('migration-ready', python.migrationReady)
+            setHandler('migration-ready', migrationReady)
             setHandler('migration-progress', migrationProgress)
             setHandler('migration-complete', migrationComplete)
             setHandler('opening-complete', openingComplete)

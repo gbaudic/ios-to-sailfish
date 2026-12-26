@@ -28,6 +28,7 @@ Page {
     property bool isMigrating: false
     property bool isEncrypted: false
     property bool isComplete: false
+    property var counts: {  }
 
     // The effective value will be restricted by ApplicationWindow.allowedOrientations
     allowedOrientations: Orientation.All
@@ -77,7 +78,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: isEncrypted && count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Migrate the call history")
         }
         ListElement {
@@ -86,7 +87,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export the podcast subscriptions to an OPML file, suitable for import in any app supporting this such as AntennaPod, gPodder, Sailcast... Podcast downloads are not managed.")
         }
         ListElement {
@@ -95,7 +96,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Migrate application documents to your Documents folder")
         }
         ListElement {
@@ -104,7 +105,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export the notes to your Documents folder")
         }
         ListElement {
@@ -113,7 +114,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export all events as an .ics file")
         }
         ListElement {
@@ -122,7 +123,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Migrate the photos and videos to their respective folders")
         }
         ListElement {
@@ -131,7 +132,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export data from Fira as a JSON file compatible with Sailcards. Wallet is not supported yet")
         }
         ListElement {
@@ -140,7 +141,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Migrate SMS, MMS and RCS messages with their attachments")
         }
         ListElement {
@@ -149,7 +150,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export your voice memos")
         }
         ListElement {
@@ -158,7 +159,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Extract voicemail messages if they are stored on the device. Depending on your provider, it may not be the case.")
         }
         ListElement {
@@ -167,7 +168,7 @@ Page {
             count: 0
             currentCount: 0
             checked: true
-            enabled: count > 0 && !isMigrating
+            enabled: false
             description: QT_TR_NOOP("Export the consolidated browser history as a JSON file")
         }
     }
@@ -193,18 +194,18 @@ Page {
         }
         delegate: ListItem {
             id: delegate
-            contentHeight: Theme.itemSizeMedium
+            contentHeight: Theme.itemSizeLarge
             property var itemData: model
             property string name: model.key
 
             TextSwitch {
                 id: checkbox
                 width: listView.width
-                text: qsTr(itemData.name).arg(itemData.count)
+                text: qsTr(itemData.name).arg(counts[itemData.key])
                 description: qsTr(itemData.description)
                 checked: itemData.checked
                 enabled:  {
-                    var result = itemData.count > 0 && !isMigrating
+                    var result = counts[itemData.key] > 0 && !isMigrating
                     if (itemData.key === "calls") {
                         result = result && isEncrypted
                     }
@@ -216,7 +217,7 @@ Page {
                 anchors.top: checkbox.bottom
                 width: listView.width
                 minimumValue: 0
-                maximumValue: itemData.count
+                maximumValue: counts[itemData.key]
                 value: itemData.currentCount
                 valueText: value === maximumValue ? qsTr("Done") : qsTr("%1 / %2").arg(value).arg(maximumValue)
                 visible: (isMigrating || isComplete) && checkbox.checked

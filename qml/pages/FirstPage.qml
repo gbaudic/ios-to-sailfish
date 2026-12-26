@@ -30,6 +30,8 @@ Page {
 
     property string directoryPath: ""
     property bool isEncrypted: false
+    property bool changeToSelection: false
+    property var counts: {  }
     
     Connections {
         target: python
@@ -44,8 +46,28 @@ Page {
             Notices.show(qsTr("Error while decrypting backup"))
         }
         onMigrationReady: {
-            pageStack.push(Qt.resolvedUrl("SelectionPage.qml"), { isEncrypted: isEncrypted })
+            // Delay page transition to give the folder selection dialog sufficient time to disappear
+            changeToSelection = true
         }
+        onAnalysisComplete: {
+            counts[type] = count
+        }
+    }
+    
+    Connections {
+        target: pageStack
+        
+        onBusyChanged: {
+            if (!pageStack.busy && changeToSelection) {
+                // Prevent duplicate moves
+                changeToSelection = false
+                pageStack.pushAttached(selectionPage, { isEncrypted: isEncrypted, counts: counts })
+            }
+        }
+    }
+    
+    SelectionPage {
+        id: selectionPage
     }
 
     // To enable PullDownMenu, place our content in a SilicaFlickable
@@ -111,7 +133,6 @@ Page {
             showSystemFiles: true
             onSelectedPathChanged: {
                 page.directoryPath = selectedPath
-                pageStack.pop()
                 python.forwardDirectory(page.directoryPath)
             }
         }

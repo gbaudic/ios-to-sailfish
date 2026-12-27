@@ -64,6 +64,7 @@ voice_memos = list()
 docs = list()
 history = dict()
 backup_dir = ""
+analysis_results = dict()
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -116,8 +117,7 @@ def export_notes(dry_run=False):
     global notes
     if dry_run:
         notes = reader.notes()
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'notes', len(notes['notes']))
+        analysis_results['notes'] = len(notes['notes'])
         logger.info('Found %d notes', len(notes['notes']))
     else:
         i = 0
@@ -145,8 +145,7 @@ def export_podcasts(dry_run=False):
     global podcasts
     if dry_run:
         podcasts = reader.podcasts()
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'podcasts', len(podcasts['podcasts']))
+        analysis_results['podcasts'] = len(podcasts['podcasts'])
         logger.info('Found %d podcasts', len(podcasts['podcasts']))
     else:
         opml = podcasts_to_opml(podcasts['podcasts'])
@@ -162,8 +161,7 @@ def export_calendar(dry_run=False):
     global events
     if dry_run:
         events = reader.calendar_events()
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'events', len(events['events']))
+        analysis_results['events'] = len(events['events'])
         logger.info('Found %d events', len(events['events']))
     else:
         with open(os.path.join(working_dir, "events.ics"), mode="w", encoding="utf-8", newline="") as f:
@@ -194,8 +192,7 @@ def export_loyalty(dry_run=False):
                 conn.close()
         else:
             logger.warning('No database found for Fira. This is normal if you do not use this app')
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'loyalty', records)
+            analysis_results['loyalty'] = records
         logger.info(f'Found {records} loyalty records')
     else:
         if loyalty_db:
@@ -241,8 +238,7 @@ def migrate_call_history(dry_run=False):
     global calls
     if dry_run:
         calls = reader.calls()
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'calls', calls['total'])
+        analysis_results['calls'] = calls['total']
         logger.info('Found %d calls', calls['total'])
     else:
         # read everything
@@ -299,8 +295,7 @@ def migrate_contacts(dry_run=False):
         resolver = ContactResolver()
         contacts = resolver.list_contacts(accessor)
         contacts2 = resolver.load_contacts(accessor)
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'contacts', len(contacts['contacts']))
+        analysis_results['contacts'] = len(contacts['contacts'])
         logger.info('Found %d contacts', len(contacts['contacts']))
     else:
         pass
@@ -313,8 +308,7 @@ def migrate_messages(dry_run=False):
     if dry_run:
         messages = reader.messages()
         msg_count = sum([c['message_count'] for c in messages['conversations']])
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'messages', msg_count)
+        analysis_results['messages'] = msg_count
         logger.info('Found %d messages', msg_count)
     else:
         extractor = MessageExtractor()
@@ -393,8 +387,7 @@ def migrate_pictures_and_videos(dry_run=False):
     media_extractor = PhotoExtractor()
     if dry_run:
         photos = media_extractor.list_photos(accessor)
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'media', photos['total'])
+        analysis_results['media'] = photos['total']
         logger.info('Found %d media files', photos['total'])
     else:
         i = 0
@@ -435,8 +428,7 @@ def migrate_user_docs(dry_run=False):
                                                                  'AppDomain-org.mozilla.ios.Firefox']:
                 docs.append(doc)
 
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'documents', len(docs))
+        analysis_results['documents'] = len(docs)
         logger.info('Found %d documents', len(docs))
     else:
         i = 0
@@ -460,8 +452,7 @@ def export_voice_memos(dry_run=False):
     global voice_memos
     if dry_run:
         voice_memos = accessor.list_files(path_like='Recordings/%.m4a')
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'memos', len(voice_memos))
+        analysis_results['memos'] = len(voice_memos)
         logger.info('Found %d memos', len(voice_memos))
     else:
         i = 0
@@ -487,8 +478,7 @@ def export_voicemail(dry_run=False):
     if dry_run:
         voicemail = reader.voicemail()
         logger.info('Found %d voicemails', len(voicemail['voicemails']))
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'voicemail', len(voicemail['voicemails']))
+        analysis_results['voicemail'] = len(voicemail['voicemails'])
     else:
         i = 0
         voicemail_extractor = VoicemailExtractor()
@@ -509,8 +499,7 @@ def export_browser_history(dry_run=False):
     if dry_run:
         history = reader.browser_history()
         logger.info('Found %d history records', history['total'])
-        if pyotherside:
-            pyotherside.send('analysis-complete', 'history', history['total'])
+        analysis_results['history'] = history['total']
     else:
         # Write JSON
         with open(os.path.join(working_dir, 'browser_history.json'), mode='w', encoding='utf-8') as f:
@@ -549,7 +538,7 @@ def migrate(migrations, dry_run=False):
                 if pyotherside:
                     pyotherside.send('python-error', str(e))
         if pyotherside:
-            pyotherside.send('migration-ready')
+            pyotherside.send('migration-ready', analysis_results)
     else:
         # Only migrate what is in the migrations list
         # The actual order should mirror the UI

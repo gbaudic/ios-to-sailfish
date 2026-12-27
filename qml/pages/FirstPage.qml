@@ -31,7 +31,7 @@ Page {
     property string directoryPath: ""
     property bool isEncrypted: false
     property bool changeToSelection: false
-    property var counts: {  }
+    property var counts: ({})
     
     Connections {
         target: python
@@ -48,9 +48,7 @@ Page {
         onMigrationReady: {
             // Delay page transition to give the folder selection dialog sufficient time to disappear
             changeToSelection = true
-        }
-        onAnalysisComplete: {
-            counts[type] = count
+            counts = allCounts
         }
     }
     

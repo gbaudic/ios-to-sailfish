@@ -28,7 +28,7 @@ Page {
     property bool isMigrating: false
     property bool isEncrypted: false
     property bool isComplete: false
-    property var counts: {  }
+    property var counts: ({})
 
     // The effective value will be restricted by ApplicationWindow.allowedOrientations
     allowedOrientations: Orientation.All
@@ -50,15 +50,14 @@ Page {
                 }
             }
         }
-        function onAnalysisComplete(key, count) {
-            for (var i = 0; i < model.count ; i++) {
-                if (model.get(i).key === key) {
-                    model.setProperty(i, "count", count)
-                    break
-                }
+    }
+    
+    Component.onCompleted: {
+        for (var i = 0; i < model.count ; i++) {
+            if (counts[model.get(i).key]) {
+                model.setProperty(i, "count", counts[model.get(i).key])
             }
         }
-
     }
     
     ListModel {

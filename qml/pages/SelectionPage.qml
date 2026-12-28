@@ -240,6 +240,25 @@ Page {
         }
         
         RemorsePopup { id: remorse }
+        
+        PushUpMenu {
+            MenuItem {
+                text: qsTr("Select all")
+                onClicked: {
+                    for (var i = 0; i < model.count ; i++) {
+                        model.setProperty(i, "checked", true)
+                    }
+                }
+            }
+            MenuItem {
+                text: qsTr("Select none")
+                onClicked: {
+                    for (var i = 0; i < model.count ; i++) {
+                        model.setProperty(i, "checked", false)
+                    }
+                }
+            }
+        }
     }
     
     Component {

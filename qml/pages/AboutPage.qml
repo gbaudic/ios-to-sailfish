@@ -51,6 +51,16 @@ Page {
                     left: parent.left
                     right: parent.right
                     margins: Theme.paddingLarge
+                    horizontalCenter: parent.horizontalCenter
+                }
+                
+                Image {
+                    id: logo
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Theme.itemSizeExtraLarge
+                    height: Theme.itemSizeExtraLarge
+                    fillMode: Image.PreserveAspectFit
+                    source: "/usr/share/icons/hicolor/172x172/apps/harbour-appleseed.png"
                 }
 
                 Column {

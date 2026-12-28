@@ -200,15 +200,22 @@ Page {
             TextSwitch {
                 id: checkbox
                 width: listView.width
-                text: qsTr(itemData.name).arg(counts[itemData.key])
+                text: qsTr(itemData.name).arg(itemData.count)
                 description: qsTr(itemData.description)
                 checked: itemData.checked
+                automaticCheck: false
                 enabled:  {
-                    var result = counts[itemData.key] > 0 && !isMigrating
+                    var result = itemData.count > 0 && !isMigrating
                     if (itemData.key === "calls") {
                         result = result && isEncrypted
                     }
+                    // Save result into model to have correct downstream behaviour
+                    itemData.enabled = result
                     return result
+                }
+                onClicked: {
+                    // Manually update model to prevent the widget from breaking the binding
+                    itemData.checked = !itemData.checked
                 }
             }
             ProgressBar {
@@ -216,10 +223,10 @@ Page {
                 anchors.top: checkbox.bottom
                 width: listView.width
                 minimumValue: 0
-                maximumValue: counts[itemData.key]
+                maximumValue: itemData.count
                 value: itemData.currentCount
                 valueText: value === maximumValue ? qsTr("Done") : qsTr("%1 / %2").arg(value).arg(maximumValue)
-                visible: (isMigrating || isComplete) && checkbox.checked
+                visible: (isMigrating || isComplete) && itemData.checked && itemData.enabled
             }
             
             onClicked: console.log("Clicked " + index)
@@ -244,19 +251,11 @@ Page {
         PushUpMenu {
             MenuItem {
                 text: qsTr("Select all")
-                onClicked: {
-                    for (var i = 0; i < model.count ; i++) {
-                        model.setProperty(i, "checked", true)
-                    }
-                }
+                onClicked: toggleSelection(true)
             }
             MenuItem {
                 text: qsTr("Select none")
-                onClicked: {
-                    for (var i = 0; i < model.count ; i++) {
-                        model.setProperty(i, "checked", false)
-                    }
-                }
+                onClicked: toggleSelection(false)
             }
         }
     }
@@ -288,6 +287,12 @@ Page {
 
     function showError(msg) {
         pageStack.push(errorDialogComponent, { messageText: msg })
+    }
+    
+    function toggleSelection(newState) {
+        for (var i = 0; i < model.count ; i++) {
+            model.setProperty(i, "checked", newState)
+        }
     }
     
     function doMigrate() {

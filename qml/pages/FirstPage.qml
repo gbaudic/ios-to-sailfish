@@ -59,13 +59,9 @@ Page {
             if (!pageStack.busy && changeToSelection) {
                 // Prevent duplicate moves
                 changeToSelection = false
-                pageStack.pushAttached(selectionPage, { isEncrypted: isEncrypted, counts: counts })
+                pageStack.pushAttached(Qt.resolvedUrl("SelectionPage.qml"), { isEncrypted: isEncrypted, counts: counts })
             }
         }
-    }
-    
-    SelectionPage {
-        id: selectionPage
     }
 
     // To enable PullDownMenu, place our content in a SilicaFlickable

@@ -94,18 +94,11 @@ Page {
             PageHeader {
                 title: qsTr("Appleseed")
             }
-            Label {
+            ViewPlaceholder {
                 id: instruction
-                x: Theme.horizontalPageMargin
-                width: parent.width - Theme.horizontalPageMargin
-                horizontalCenter: parent.horizontalCenter
-                verticalCenter: parent.verticalCenter
-                wrapMode: Text.WordWrap
-                verticalAlignment: "AlignVCenter"
-                horizontalAlignment: "AlignHCenter"
-                text: qsTr("Please select the folder containing backup data")
-                visible: directoryPath === ""
-                font.pixelSize: Theme.fontSizeLarge
+                text: qsTr("No backup selected")
+                hintText: qsTr("Pull down to select the folder containing backup data")
+                enabled: directoryPath === ""
             }
             Label {
                 id: selectedPath

@@ -82,7 +82,7 @@ Page {
                     text: [
                         '© 2026 '+ qsTr("Gwilherm Baudic and contributors"),
                         qsTr("License: GPLv3 or later"),
-                        qsTr("Website: ") + 'https://github.com/gbaudic/ios-to-sailfish',
+                        '<a href="https://github.com/gbaudic/ios-to-sailfish">' + qsTr("Website") + '</a>',
                         '',
                         'ios-backup-core ' + python.backup_version,
                         'PyOtherSide ' + python.pluginVersion(),
